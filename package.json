@@ -1,10 +1,13 @@
 {
   "name": "agy-bridge",
-  "version": "0.1.0",
-  "description": "Lets Claude Code sessions delegate work to the Antigravity CLI (agy) as the peer \"agy\", and lets agy agents message Claude Code sessions.",
+  "version": "0.2.0",
+  "description": "An agy plugin that makes each agy conversation a peer of the Claude Code sessions on this machine.",
   "license": "MIT",
   "type": "module",
-  "bin": { "agy-bridge": "./bin/agy-bridge" },
-  "engines": { "node": ">=24" },
-  "scripts": { "test": "node --test test/*.test.ts" }
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  }
 }

@@ -1,83 +1,54 @@
 # agy-bridge
 
-Lets Claude Code sessions on this machine delegate work to the Antigravity CLI (`agy`), and lets agy agents
-send messages into Claude Code sessions.
+An agy (Antigravity CLI) plugin that makes each agy conversation a peer of the Claude Code sessions on this
+machine. A Claude Code session sends it a message with `SendMessage`, the way it reaches any other session; the
+agy agent answers with the `claude_send` tool. Nothing runs outside the agy session.
 
-The bridge registers itself as the Claude Code peer **`agy`**, in the same way as the `opencode` peer of
-opencode-coordination. A Claude Code session sends it a task with `SendMessage` (`to: "agy"`). The bridge runs
-the task as `agy -p … --output-format json` and sends the answer back to the session that asked. The session
-does not poll: the result arrives as a message.
-
-## Run
+## Install
 
 ```sh
-./bin/agy-bridge serve        # needs Node >= 24; one bridge per machine
+agy plugin install https://github.com/JF3Env/agy-bridge   # or a local clone
 ```
 
-Jobs are kept in `~/.local/share/agy-bridge/` (`jobs/<id>/job.json`, `jobs/<id>/output.log`, and the event log
-`events.jsonl`), with mode 0600. Set `AGY_BRIDGE_DATA_DIR`, `AGY_BIN` and `AGY_BRIDGE_PARALLEL` (default 3) to
-change the defaults.
+Needs Node 24 or later on the `PATH` (the plugin runs its TypeScript sources directly). A conversation started
+after the install is reachable; restart open sessions.
 
-## A request
-
-The message text is the task. Optional header lines come first, then a blank line, then the task:
+## How it works
 
 ```
-model: gemini-4-neon-medium
-access: read
-cwd: /Users/me/project
-timeout: 20m
-label: review-jobs
-
-Review src/jobs.ts for bugs. Do not change anything.
+Claude Code session ── SendMessage ──▶ /tmp/cc-socks/<inbox pid>.sock ── agy agentapi send-message ──▶ agy conversation
+Claude Code session ◀── peer frame ─── claude_send tool (MCP server of the plugin) ◀──────────────────── agy agent
 ```
 
-| header | meaning |
-|---|---|
-| `model` | an id from `agy models` (default: agy's configured model) |
-| `access` | `read` (default), `edit` or `run`; see below |
-| `effort` | `none`, `low`, `medium`, `high`, `xhigh` or `max` |
-| `cwd` | absolute directory the job runs in (default: the asking session's directory) |
-| `add-dir` | another absolute directory for the workspace; repeatable |
-| `timeout` | `30s`, `20m`, `2h` (default 30m) |
-| `continue` | a job id: the task continues that job's agy conversation |
-| `label` | a short name shown in replies and in `list` |
+- **SessionStart hook** (`src/hook.ts`). When a conversation starts, it starts that conversation's inbox, a
+  detached process, and tells the agent its peer name and tools.
+- **Inbox** (`src/inbox.ts`). It registers in `~/.claude/sessions/` as a peer named `agy`, or
+  `agy-<folder>` when `agy` is taken, and listens on a socket in `/tmp/cc-socks/`. It puts each message into the
+  conversation with `agy agentapi send-message`. An idle conversation starts a turn; the message begins with the
+  sender's name and how to answer. The inbox ends when its agy process ends.
+- **MCP server** (`src/mcp.ts`). Its tools are `claude_peers`, which lists the sessions, and `claude_send`, which
+  writes to one. It sends with the conversation's inbox as the reply address, so the answer comes back into the
+  same conversation.
 
-The commands `list`, `status <job>`, `result <job>`, `cancel <job>` and `help` are answered at once.
+agentapi needs the address and CSRF token of the agy process that owns the conversation. Each agy process
+publishes them in `~/.gemini/antigravity-cli/daemon/cli_<port>.json` (mode 0600); the inbox reads the file of
+its own agy process, found by pid. Hooks and MCP servers do not get these values in their environment.
 
-## Access levels
-
-agy's own `plan` mode only drafts a plan and waits for approval. In print mode, a tool call that needs approval
-waits until the time limit. So each level denies what it must not do, through `--settings` for that run only:
-
-| access | agy flags | can |
-|---|---|---|
-| `read` | `--mode accept-edits`, deny `write_file(*)`, `command(*)`, `mcp(*)` | read and search files |
-| `edit` | `--mode accept-edits`, deny `command(*)`, `mcp(*)` | also write files |
-| `run` | `--mode auto --sandbox` | also run commands, in agy's terminal sandbox |
-
-In agy, a deny rule wins over an allow rule. A `run` step that still asks for approval ends at the time limit.
-
-## From agy to Claude Code
-
-```sh
-agy-bridge peers                         # the Claude Code sessions on this machine
-agy-bridge send --to <name|pid> "text"   # put a message into one of them
-```
-
-A message sent this way has no reply address, so an answer to it cannot start an agy job.
+Logs: `~/.gemini/antigravity-cli/plugin_data/agy-bridge/inbox.log`.
 
 ## Security
 
-- The bridge listens on `/tmp/cc-socks/<pid>.sock` (mode 0600, private directory) and publishes a random token
-  in `~/.claude/sessions/<pid>.<sha256>.key`. A frame with a wrong token closes the connection.
-- The task is one argument of `agy`: no shell sees it.
-- Replies go only to addresses inside the inbox namespace.
+- The inbox socket is mode 0600 in a private directory. The inbox publishes a random token in
+  `~/.claude/sessions/<pid>.<sha256>.key`, and a frame with a wrong token closes the connection.
+- Any Claude Code session of the same user can message the conversation, and the agy agent acts on the message
+  with the permissions of its session. Run sessions that take messages without `--dangerously-skip-permissions`
+  unless you trust every local session.
+- The message is one argument of `agy`: no shell sees it.
 
 ## Test
 
 ```sh
-npm test    # uses a stand-in agy; no model is called
+npm test    # uses stand-ins for agy and for a Claude Code session; no model is called
 ```
 
 The Claude Code peer protocol code is adapted from opencode-coordination (MIT, same author).

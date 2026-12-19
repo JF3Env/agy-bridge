@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-# Runs the TypeScript sources directly (Node >= 24 strips types).
-here="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-exec node --no-warnings "$here/src/cli.ts" "$@"

@@ -1,0 +1,6 @@
+{
+  "name": "agy-bridge",
+  "displayName": "Claude Code bridge",
+  "description": "Makes each agy conversation a peer of the Claude Code sessions on this machine: they can message it, and it can message them.",
+  "version": "0.2.0"
+}
