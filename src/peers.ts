@@ -14,6 +14,7 @@ export interface ClaudePeer {
   status: string
   socketPath: string
   reachable: boolean
+  version: string
 }
 
 export async function privateDir(dir: string): Promise<void> {
@@ -148,7 +149,7 @@ export async function listClaudePeers(sessionsDir: string, socketDir: string, se
     peers.push({
       pid, sessionId: typeof parsed.sessionId === "string" ? parsed.sessionId : "", name: typeof parsed.name === "string" ? parsed.name : `pid-${pid}`,
       cwd: typeof parsed.cwd === "string" ? parsed.cwd : "", status: typeof parsed.status === "string" ? parsed.status : "", socketPath,
-      reachable: await probe(socketPath, socketDir),
+      reachable: await probe(socketPath, socketDir), version: typeof parsed.version === "string" ? parsed.version : "",
     })
   }
   return peers.sort((a, b) => a.name.localeCompare(b.name) || a.pid - b.pid)

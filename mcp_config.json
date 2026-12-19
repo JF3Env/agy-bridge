@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "agy-bridge": { "command": "node", "args": ["--no-warnings", "${PLUGIN_ROOT}/src/mcp.ts"] }
+  }
+}

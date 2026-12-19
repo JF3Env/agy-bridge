@@ -1,0 +1,7 @@
+{
+  "agy-bridge": {
+    "SessionStart": [
+      { "type": "command", "command": "node --no-warnings ./src/hook.ts", "timeout": 15 }
+    ]
+  }
+}
